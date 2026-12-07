@@ -11,28 +11,11 @@ import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
 import androidx.core.widget.ImageViewCompat
 import com.bumptech.glide.Glide
-import com.trendyol.showcase.ui.tooltip.AbsoluteArrowPosition
 import com.trendyol.showcase.ui.tooltip.TooltipView
 import com.trendyol.showcase.ui.tooltip.TooltipViewState
 
 internal fun TooltipView.setTooltipViewState(tooltipViewState: TooltipViewState) {
     bind(tooltipViewState)
-}
-
-internal fun TooltipView.placeTooltip(margin: Int, arrowPosition: AbsoluteArrowPosition) {
-    if (arrowPosition == AbsoluteArrowPosition.UP) {
-        (layoutParams as? ConstraintLayout.LayoutParams)?.apply {
-            topToTop = 0 // parent
-            bottomToBottom = -1
-            topMargin = margin
-        }
-    } else if (arrowPosition == AbsoluteArrowPosition.DOWN) {
-        (layoutParams as? ConstraintLayout.LayoutParams)?.apply {
-            topToTop = -1
-            bottomToBottom = 0 // parent
-            bottomMargin = margin
-        }
-    }
 }
 
 internal fun TextView.setTextSizeInSp(size: Float) {

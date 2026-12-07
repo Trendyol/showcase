@@ -3,7 +3,6 @@ package com.trendyol.showcase.ui.showcase
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.RectF
-import android.os.Build
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import androidx.constraintlayout.widget.ConstraintLayout
@@ -13,7 +12,6 @@ import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import com.trendyol.showcase.databinding.LayoutShowcaseBinding
 import com.trendyol.showcase.showcase.ShowcaseModel
-import com.trendyol.showcase.ui.placeTooltip
 import com.trendyol.showcase.ui.setTooltipViewState
 import com.trendyol.showcase.ui.tooltip.AbsoluteArrowPosition
 import com.trendyol.showcase.ui.tooltip.TooltipViewState
@@ -25,7 +23,6 @@ import com.trendyol.showcase.util.isRTL
 import com.trendyol.showcase.util.screenWidth
 import com.trendyol.showcase.util.shape.CircleShape
 import com.trendyol.showcase.util.shape.RectangleShape
-import com.trendyol.showcase.util.statusBarHeight
 
 class ShowcaseView @JvmOverloads constructor(
     context: Context,
@@ -35,25 +32,20 @@ class ShowcaseView @JvmOverloads constructor(
     private val binding = LayoutShowcaseBinding.inflate(LayoutInflater.from(context), this, true)
     private var showcaseModel: ShowcaseModel? = null
     private var clickListener: ((ActionType, Int) -> (Unit))? = null
-    private var insetTop: Int = 0
-    private var insetBottom: Int = 0
+    private val screenLocation = IntArray(2)
+    private var arrowPosition = AbsoluteArrowPosition.UP
 
     init {
         ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
             val systemBars =
                 insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
 
-            // Always apply the same padding regardless of API level
             view.updatePadding(
                 top = systemBars.top,
-                bottom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) 0 else systemBars.bottom,
+                bottom = systemBars.bottom,
                 left = systemBars.left,
                 right = systemBars.right
             )
-            insetTop = systemBars.top
-            insetBottom = systemBars.bottom
-
-            //post { bind() }
             insets
         }
     }
@@ -62,13 +54,14 @@ class ShowcaseView @JvmOverloads constructor(
         val showcaseModel = this.showcaseModel ?: return super.dispatchDraw(canvas)
 
         showcaseModel.also { model ->
+            val screenTop = screenLocation[1]
             val shape = when (model.highlightType) {
                 HighlightType.CIRCLE -> {
                     CircleShape(
                         screenWidth = width,
                         screenHeight = height,
                         x = model.horizontalCenter(),
-                        y = model.verticalCenter(),
+                        y = model.verticalCenter() - screenTop,
                         radius = model.radius + model.highlightPadding
                     )
                 }
@@ -77,9 +70,9 @@ class ShowcaseView @JvmOverloads constructor(
                         screenWidth = width,
                         screenHeight = height,
                         left = model.rectF.left - (model.highlightPadding / 2),
-                        top = model.rectF.top - (model.highlightPadding / 2),
+                        top = model.rectF.top - screenTop - (model.highlightPadding / 2),
                         right = model.rectF.right + (model.highlightPadding / 2),
-                        bottom = model.rectF.bottom + (model.highlightPadding / 2),
+                        bottom = model.rectF.bottom - screenTop + (model.highlightPadding / 2),
                         radiusTopStart = model.radiusTopStart,
                         radiusTopEnd = model.radiusTopEnd,
                         radiusBottomEnd = model.radiusBottomEnd,
@@ -93,14 +86,27 @@ class ShowcaseView @JvmOverloads constructor(
         super.dispatchDraw(canvas)
     }
 
-    override fun onAttachedToWindow() {
-        bind()
-        super.onAttachedToWindow()
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        val model = showcaseModel ?: return
+
+        getLocationOnScreen(screenLocation)
+        val isCircle = model.highlightType == HighlightType.CIRCLE
+        with(binding.tooltipView) {
+            y = TooltipFieldUtil.calculateTooltipTop(
+                anchorTop = if (isCircle) model.topOfCircle() else model.rectF.top,
+                anchorBottom = if (isCircle) model.bottomOfCircle() else model.rectF.bottom,
+                arrowPosition = arrowPosition,
+                parentTopOnScreen = screenLocation[1] + binding.root.top,
+                tooltipHeight = height
+            )
+        }
     }
 
     fun setShowcaseModel(model: ShowcaseModel?) {
         showcaseModel = model
         bind()
+        requestLayout()
     }
 
     fun setClickListener(listener: (ActionType, Int) -> (Unit)) {
@@ -112,14 +118,12 @@ class ShowcaseView @JvmOverloads constructor(
         val showcaseModel = this.showcaseModel ?: return
 
         listenClickEvents()
-        val arrowPosition = TooltipFieldUtil.decideArrowPosition(showcaseModel, resources.getHeightInPixels())
+        arrowPosition = TooltipFieldUtil.decideArrowPosition(showcaseModel, resources.getHeightInPixels())
         val arrowStartMargin = if (context.isRTL()) {
             context.screenWidth() - showcaseModel.horizontalCenter().toInt()
         } else {
             showcaseModel.horizontalCenter().toInt()
         }
-        val marginFromBottom = getMarginFromBottom(showcaseModel, arrowPosition)
-        val showcaseViewState = ShowcaseViewState(margin = marginFromBottom)
         val tooltipViewState = TooltipViewState(
             showcaseModel = showcaseModel,
             arrowPosition = arrowPosition,
@@ -129,40 +133,16 @@ class ShowcaseView @JvmOverloads constructor(
 
         with(binding.tooltipView) {
             isVisible = tooltipViewState.isToolTipVisible()
-            placeTooltip(showcaseViewState.margin, tooltipViewState.arrowPosition)
             setTooltipViewState(tooltipViewState)
-        }
-    }
-
-    private fun getMarginFromBottom(
-        showcaseModel: ShowcaseModel,
-        arrowPosition: AbsoluteArrowPosition
-    ): Int {
-        return when (showcaseModel.highlightType) {
-            HighlightType.CIRCLE -> TooltipFieldUtil.calculateMarginForCircle(
-                top = showcaseModel.topOfCircle(),
-                bottom = showcaseModel.bottomOfCircle(),
-                arrowPosition = arrowPosition,
-                statusBarHeight = statusBarHeight(),
-                isStatusBarVisible = showcaseModel.isStatusBarVisible,
-                screenHeight = resources.displayMetrics.heightPixels
-            )
-            HighlightType.RECTANGLE -> TooltipFieldUtil.calculateMarginForRectangle(
-                top = showcaseModel.rectF.top,
-                bottom = showcaseModel.rectF.bottom,
-                arrowPosition = arrowPosition,
-                statusBarHeight = statusBarHeight(),
-                isStatusBarVisible = showcaseModel.isStatusBarVisible,
-                screenHeight = resources.displayMetrics.heightPixels
-            )
         }
     }
 
     private fun listenClickEvents() {
         OnTouchClickListener().apply {
             clickListener = { _, x, y ->
-                if (isHighlightedAreaClicked(x, y)) {
-                    val index = getClickedViewIndex(x, y)
+                val screenY = y + screenLocation[1]
+                if (isHighlightedAreaClicked(x, screenY)) {
+                    val index = getClickedViewIndex(x, screenY)
                     sendActionType(ActionType.HIGHLIGHT_CLICKED, index)
                 } else if (isOutsideClickable()) {
                     sendActionType(ActionType.EXIT)
