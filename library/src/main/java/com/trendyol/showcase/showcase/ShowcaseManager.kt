@@ -19,6 +19,7 @@ import com.trendyol.showcase.ui.tooltip.ArrowPosition
 import com.trendyol.showcase.ui.tooltip.TextPosition
 import com.trendyol.showcase.util.Constants
 import com.trendyol.showcase.util.TooltipFieldUtil
+import com.trendyol.showcase.util.getShowcaseBounds
 import com.trendyol.showcase.util.toRectF
 
 class ShowcaseManager private constructor(
@@ -369,10 +370,10 @@ class ShowcaseManager private constructor(
             }
 
             val rect = Rect()
+            val rootLocation = IntArray(2)
             val highlightedViewsRectFList = mutableListOf<RectF>()
             focusViews!!.forEach {
-                val viewRect = Rect()
-                it.getGlobalVisibleRect(viewRect)
+                val viewRect = it.getShowcaseBounds(rootLocation)
                 highlightedViewsRectFList.add(viewRect.toRectF())
                 rect.union(viewRect)
             }

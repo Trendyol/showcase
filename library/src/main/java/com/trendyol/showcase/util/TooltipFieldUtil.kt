@@ -40,42 +40,15 @@ internal object TooltipFieldUtil {
         return sqrt(x.pow(2) + y.pow(2)).toFloat()
     }
 
-    fun calculateMarginForCircle(
-        top: Float,
-        bottom: Float,
+    fun calculateTooltipTop(
+        anchorTop: Float,
+        anchorBottom: Float,
         arrowPosition: AbsoluteArrowPosition,
-        statusBarHeight: Int,
-        isStatusBarVisible: Boolean,
-        screenHeight: Int
-    ): Int = when (arrowPosition) {
-        AbsoluteArrowPosition.UP -> bottom.toInt() + if (isStatusBarVisible) statusBarHeight else 0
-        AbsoluteArrowPosition.DOWN -> {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                (screenHeight - top).toInt()
-            } else {
-                val diff = if (isStatusBarVisible) -statusBarHeight else 0
-                (screenHeight - top + diff).toInt()
-            }
-        }
-    }
-
-    fun calculateMarginForRectangle(
-        top: Float,
-        bottom: Float,
-        arrowPosition: AbsoluteArrowPosition,
-        statusBarHeight: Int,
-        isStatusBarVisible: Boolean,
-        screenHeight: Int
-    ): Int = when (arrowPosition) {
-        AbsoluteArrowPosition.UP -> bottom.toInt() + if (isStatusBarVisible) statusBarHeight else 0
-        AbsoluteArrowPosition.DOWN -> {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                (screenHeight - top).toInt()
-            } else {
-                val diff = if (isStatusBarVisible) -statusBarHeight else 0
-                (screenHeight - top + diff).toInt()
-            }
-        }
+        parentTopOnScreen: Int,
+        tooltipHeight: Int
+    ): Float = when (arrowPosition) {
+        AbsoluteArrowPosition.UP -> anchorBottom - parentTopOnScreen
+        AbsoluteArrowPosition.DOWN -> anchorTop - parentTopOnScreen - tooltipHeight
     }
 
     fun calculateStartMarginForArrow(arrowMargin: Int, resource: Drawable): Int {
